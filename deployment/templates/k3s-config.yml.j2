@@ -1,0 +1,12 @@
+---
+server: "https://{{ hostvars[groups['k3s_control'][0]]['ansible_host'] }}:6443"
+token-file: /etc/rancher/k3s/cluster-token
+node-ip: "{{ ansible_host }}"
+node-external-ip: "{{ ansible_host }}"
+node-label:
+  - "topology.kubernetes.io/zone=zsel-dc1"
+kubelet-arg:
+  - "max-pods=200"
+  - "image-gc-high-threshold=85"
+  - "image-gc-low-threshold=80"
+data-dir: /var/lib/rancher/k3s

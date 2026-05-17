@@ -1,0 +1,84 @@
+- hosts: k3s_workers
+  become: true
+  tasks:
+  - name: Download k3s binary (arm64)
+    ansible.builtin.get_url:
+      url: "https://github.com/k3s-io/k3s/releases/download/v1.34.5%2Bk3s1/k3s-arm64"
+      dest: /usr/local/bin/k3s
+      mode: '0755'
+      owner: root
+      group: root
+    become: true
+
+  - name: Download k3s install script
+    ansible.builtin.get_url:
+      url: https://get.k3s.io
+      dest: /tmp/k3s-install.sh
+      mode: '0700'
+
+  - name: Run k3s install script (agent, skip download)
+    ansible.builtin.command: /tmp/k3s-install.sh
+    environment:
+      INSTALL_K3S_SKIP_DOWNLOAD: "true"
+      INSTALL_K3S_BIN_DIR: /usr/local/bin
+      INSTALL_K3S_EXEC: "agent"
+    become: true
+    args:
+      creates: /etc/systemd/system/k3s-agent.service
+
+  - name: Create k3s config directory
+    ansible.builtin.file:
+      path: /etc/rancher/k3s
+      state: directory
+      mode: '0755'
+    become: true
+
+  - name: Write cluster token
+    ansible.builtin.copy:
+      content: "{{ cluster_token }}"
+      dest: /etc/rancher/k3s/cluster-token
+      owner: root
+      group: root
+      mode: '0600'
+    become: true
+
+  - name: Deploy k3s config
+    ansible.builtin.template:
+      src: k3s-config.yml.j2
+      dest: /etc/rancher/k3s/config.yml
+      owner: root
+      group: root
+      mode: '0640'
+    become: true
+
+  - name: Daemon reload
+    ansible.builtin.systemd:
+      daemon_reload: true
+    become: true
+
+  - name: Restart k3s-agent
+    ansible.builtin.systemd:
+      name: k3s-agent
+      state: restarted
+      enabled: true
+    become: true
+
+  - name: Check k3s-agent status
+    ansible.builtin.command: systemctl status k3s-agent
+    become: true
+    register: k3s_status
+    changed_when: false
+
+  - name: Show k3s-agent status
+    ansible.builtin.debug:
+      var: k3s_status.stdout_lines
+
+  - name: Get nodes
+    ansible.builtin.command: kubectl get nodes
+    become: true
+    register: k3s_nodes
+    changed_when: false
+
+  - name: Show nodes
+    ansible.builtin.debug:
+      var: k3s_nodes.stdout_lines
