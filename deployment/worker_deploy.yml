@@ -1,7 +1,7 @@
 - hosts: k3s_workers
   become: true
   tasks:
-    - name: Run k3s-agent uninstall script if present
+  - name: Run k3s-agent uninstall script if present
     ansible.builtin.command: /usr/local/bin/k3s-agent-uninstall.sh
     become: true
     args:
