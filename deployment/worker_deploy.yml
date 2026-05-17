@@ -37,7 +37,7 @@
 
   - name: Write cluster token
     ansible.builtin.copy:
-      content: "{{ cluster_token }}"
+      content: "{{ cluster_token }}\n"
       dest: /etc/rancher/k3s/cluster-token
       owner: root
       group: root
@@ -47,7 +47,7 @@
   - name: Deploy k3s config
     ansible.builtin.template:
       src: k3s-config.yml.j2
-      dest: /etc/rancher/k3s/config.yml
+      dest: /etc/rancher/k3s/config.yaml
       owner: root
       group: root
       mode: '0640'
