@@ -1,0 +1,27 @@
+---
+- hosts: k3s_control
+  become: true
+  run_once: true
+  gather_facts: false
+
+  tasks:
+
+    - name: Deploy MetalLB config
+      ansible.builtin.template:
+        src: metallb-config.yaml.j2
+        dest: /tmp/metallb-config.yaml
+        mode: "0644"
+
+    - name: Zastosuj konfigurację MetalLB
+      ansible.builtin.command: kubectl apply -f /tmp/metallb-config.yaml
+      register: kubectl_result
+      changed_when: '"configured" in kubectl_result.stdout or "created" in kubectl_result.stdout'
+
+    - name: Wynik kubectl apply
+      ansible.builtin.debug:
+        var: kubectl_result.stdout_lines
+
+    - name: Usuń tymczasowy manifest
+      ansible.builtin.file:
+        path: /tmp/metallb-config.yaml
+        state: absent
