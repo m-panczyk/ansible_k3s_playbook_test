@@ -32,6 +32,17 @@
         crd/ipaddresspools.metallb.io
         crd/l2advertisements.metallb.io
       changed_when: false
+    - name: Poczekaj na gotowość MetalLB controller
+      ansible.builtin.command: kubectl rollout status deployment/metallb-controller
+        -n metallb-system --timeout=120s
+      changed_when: false
+
+    - name: Poczekaj na endpoint webhooka MetalLB
+      ansible.builtin.command: >
+        kubectl wait --for=jsonpath='{.subsets[0].addresses[0].ip}'
+        endpoints/metallb-webhook-service
+        -n metallb-system --timeout=60s
+      changed_when: false
 
     - name: Deploy MetalLB config
       ansible.builtin.template:
