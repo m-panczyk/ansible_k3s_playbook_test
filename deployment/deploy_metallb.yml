@@ -1,9 +1,10 @@
 ---
 - hosts: k3s_control
   become: true
-  become_flags: "-E"
   run_once: true
   gather_facts: false
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
 
   tasks:
     - name: Dodaj repo MetalLB
