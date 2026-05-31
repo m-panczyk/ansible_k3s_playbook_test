@@ -1,0 +1,52 @@
+---
+- hosts: my_vms
+  become: true
+  gather_facts: false
+
+  tasks:
+
+    - name: Zainstaluj open-iscsi
+      ansible.builtin.apt:
+        name: open-iscsi
+        state: present
+        update_cache: true
+
+    - name: Włącz i uruchom iscsid
+      ansible.builtin.systemd:
+        name: iscsid
+        state: started
+        enabled: true
+
+    - name: Załaduj moduł iscsi_tcp
+      community.general.modprobe:
+        name: iscsi_tcp
+        state: present
+
+    - name: Zainstaluj nfs-common (NFSv4 client)
+      ansible.builtin.apt:
+        name: nfs-common
+        state: present
+
+    - name: Zainstaluj cryptsetup (LUKS)
+      ansible.builtin.apt:
+        name: cryptsetup
+        state: present
+
+    - name: Zainstaluj dmsetup (Device Mapper)
+      ansible.builtin.apt:
+        name: dmsetup
+        state: present
+
+    - name: Sprawdź wymagane narzędzia systemowe
+      ansible.builtin.command: which {{ item }}
+      loop:
+        - bash
+        - curl
+        - findmnt
+        - grep
+        - awk
+        - blkid
+        - lsblk
+      changed_when: false
+      register: tools_check
+      failed_when: tools_check.rc != 0
