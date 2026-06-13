@@ -1,0 +1,19 @@
+---
+- hosts: my_vms
+  become: true
+  gather_facts: false
+
+  tasks:
+
+    - name: Zainstaluj prometheus-node-exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        update_cache: true
+
+    - name: Włącz i uruchom prometheus
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        state: started
+        enabled: true
+
