@@ -6,32 +6,40 @@
   environment:
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
 
+  pre_tasks:
+    - name: Set default network_range if not defined
+      ansible.builtin.set_fact:
+        network_range: "10.42.0.100-10.42.0.150"
+      when: network_range is not defined
+
   tasks:
     - name: Dodaj repo MetalLB
-      ansible.builtin.command: helm repo add metallb https://metallb.github.io/metallb
-      changed_when: '"already exists" not in add_repo.stdout'
+      ansible.builtin.command: helm repo add metallb https://metallb.github.io/metallb --force-update
+      changed_when: false
+      failed_when: false
       register: add_repo
- 
+
     - name: Aktualizuj repo
       ansible.builtin.command: helm repo update
       changed_when: false
- 
+
     - name: Zainstaluj MetalLB przez Helm
       ansible.builtin.command: >
-        helm install metallb metallb/metallb
+        helm upgrade --install metallb metallb/metallb
+        --version 0.14.9
         --namespace metallb-system
         --create-namespace
+        --atomic
+        --timeout 120s
       register: helm_install
-      failed_when:
-        - helm_install.rc != 0
-        - '"cannot re-use a name that is still in use" not in helm_install.stderr'
-      changed_when: helm_install.rc == 0
- 
+      changed_when: '"deployed" in helm_install.stdout or "upgraded" in helm_install.stdout'
+
     - name: Poczekaj na gotowość CRDs MetalLB
       ansible.builtin.command: kubectl wait --for=condition=established --timeout=60s
         crd/ipaddresspools.metallb.io
         crd/l2advertisements.metallb.io
       changed_when: false
+
     - name: Poczekaj na gotowość MetalLB controller
       ansible.builtin.command: kubectl rollout status deployment/metallb-controller
         -n metallb-system --timeout=120s
@@ -47,19 +55,14 @@
     - name: Deploy MetalLB config
       ansible.builtin.template:
         src: metallb-config.yaml.j2
-        dest: /tmp/metallb-config.yaml
-        mode: "0644"
+        dest: /etc/rancher/k3s/metallb-config.yaml
+        mode: "0600"
 
     - name: Zastosuj konfigurację MetalLB
-      ansible.builtin.command: kubectl apply -f /tmp/metallb-config.yaml
+      ansible.builtin.command: kubectl apply -f /etc/rancher/k3s/metallb-config.yaml
       register: kubectl_result
       changed_when: '"configured" in kubectl_result.stdout or "created" in kubectl_result.stdout'
 
     - name: Wynik kubectl apply
       ansible.builtin.debug:
         var: kubectl_result.stdout_lines
-
-    - name: Usuń tymczasowy manifest
-      ansible.builtin.file:
-        path: /tmp/metallb-config.yaml
-        state: absent

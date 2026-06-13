@@ -48,5 +48,3 @@
         - blkid
         - lsblk
       changed_when: false
-      register: tools_check
-      failed_when: tools_check.rc != 0

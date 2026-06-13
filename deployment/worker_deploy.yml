@@ -1,9 +1,12 @@
+---
 - hosts: k3s_workers
   become: true
+  gather_facts: false
   tasks:
   - name: Run k3s-agent uninstall script if present
     ansible.builtin.command: /usr/local/bin/k3s-agent-uninstall.sh
     become: true
+    register: uninstall_result
     args:
       removes: /usr/local/bin/k3s-agent-uninstall.sh  # skips if not there
 
@@ -12,6 +15,7 @@
       path: /var/lib/rancher/k3s
       state: absent
     become: true
+    when: uninstall_result.changed
 
   - name: Download k3s binary (arm64)
     ansible.builtin.get_url:
@@ -20,6 +24,7 @@
       mode: '0755'
       owner: root
       group: root
+      # checksum: "sha256:<INSERT_CHECKSUM_HERE>"
     become: true
 
   - name: Download k3s install script
@@ -43,6 +48,7 @@
       group: root
       mode: '0600'
     become: true
+    no_log: true
 
   - name: Deploy k3s config
     ansible.builtin.template:
@@ -50,7 +56,7 @@
       dest: /etc/rancher/k3s/config.yaml
       owner: root
       group: root
-      mode: '0640'
+      mode: '0600'
     become: true
 
   - name: Run k3s install script (agent, skip download and start)
@@ -61,6 +67,10 @@
       INSTALL_K3S_BIN_DIR: /usr/local/bin
       INSTALL_K3S_EXEC: "agent"
     become: true
+    args:
+      creates: /usr/local/bin/k3s-agent
+    changed_when: '"Installing K3s" in install_result.stdout'
+    register: install_result
 
   - name: Daemon reload
     ansible.builtin.systemd:
@@ -85,11 +95,15 @@
       var: k3s_status.stdout_lines
 
   - name: Get nodes
+    run_once: true
     ansible.builtin.command: kubectl get nodes
-    become: true
+    delegate_to: "{{ groups['k3s_control'][0] }}"
+    environment:
+      KUBECONFIG: /etc/rancher/k3s/k3s.yaml
     register: k3s_nodes
     changed_when: false
 
   - name: Show nodes
+    run_once: true
     ansible.builtin.debug:
       var: k3s_nodes.stdout_lines
